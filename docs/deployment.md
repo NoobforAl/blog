@@ -121,12 +121,15 @@ at one primary domain for SEO.
 
 `.github/workflows/ci.yml`:
 
-- **lint** — `cargo fmt --check` + `clippy -D warnings` (run both locally before
-  pushing).
-- **build** — `make build`, uploads `dist/` as an artifact. `SITE_URL` comes
-  from the `SITE_URL` repository variable (falls back to localhost).
-- **docker** — runs **only on a `vX.Y.Z` tag**. Builds for `linux/amd64` and
-  pushes to GHCR.
+- **lint** — runs on every push and pull request: `cargo fmt --check` +
+  `clippy -D warnings` (`make lint` / `make fix` locally). Everything else
+  waits for it.
+- **build** — branches and pull requests only, after lint: `make build`, uploads
+  `dist/` as an artifact. `SITE_URL` comes from the `SITE_URL` repository
+  variable (falls back to localhost).
+- **docker** — **only on a `vX.Y.Z` tag, and only after lint passed**. Builds
+  for `linux/amd64` and `linux/arm64` and pushes to GHCR. Nothing is built or
+  pushed for ordinary commits.
 
 Cut a release:
 

@@ -18,6 +18,10 @@ env:
   CARGO_TERM_COLOR: always
   TRUNK_VERSION: v0.22.1
 
+# Pipeline:
+#   every push / PR      lint  ->  build (site check; skipped on tags)
+#   tag vX.Y.Z           lint  ->  docker (build + push to GHCR)
+# The Docker image is only built for a new version tag, and only after lint passed.
 jobs:
   lint:
     name: Lint
@@ -47,6 +51,8 @@ jobs:
   build:
     name: Build
     needs: lint
+    # Tags go straight from lint to the Docker image, which builds the site itself.
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -82,10 +88,9 @@ jobs:
 
   docker:
     name: Docker image
-    needs: build
+    needs: lint
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
-    env:
-      PUSH: ${{ startsWith(github.ref, 'refs/tags/v') }}
     permissions:
       contents: read
       packages: write
@@ -99,14 +104,13 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
-        if: env.PUSH == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # git tag v0.1.0 -> docker tags 0.1.0, 0.1, latest (only used when pushing)
+      # git tag v0.1.0 -> docker tags 0.1.0, 0.1, latest
       - name: Docker metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -117,7 +121,6 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
 
-      # Pull requests / main only verify that the image builds; tags also push.
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -125,7 +128,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           build-args: |
             SITE_URL=${{ vars.SITE_URL || 'http://localhost:3000' }}
-          push: ${{ env.PUSH == 'true' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
