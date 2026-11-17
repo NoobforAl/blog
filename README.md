@@ -38,12 +38,27 @@ Posts are parsed at **compile time** by `build.rs` and embedded directly into th
 
 ```bash
 # Rust toolchain (https://rustup.rs)
-rustup target add wasm32-unknown-unknown
+rustup target add wasm32-unknown-unknown   # Rust 1.99+ (edition 2024)
 
 # Trunk (WASM bundler) — https://trunkrs.dev
 cargo install trunk --locked
 # or download a prebuilt binary from https://github.com/trunk-rs/trunk/releases
 ```
+
+### Make targets
+
+```bash
+make help    # list targets
+make dev     # dev server with hot reload
+make fix     # format + auto-fix lints + strict clippy + dependency security audit
+make lint    # same checks as `fix`, but read-only (what CI enforces)
+make build   # production build -> dist/
+make image   # Docker image
+```
+
+`make audit` uses [`cargo-audit`](https://github.com/rustsec/rustsec): `cargo install cargo-audit --locked`. `make outdated` additionally reports outdated crates and pinned tool versions (needs the `gh` CLI).
+
+A GitHub workflow (`.github/workflows/maintenance.yml`) runs the same checks on the 1st of every month and opens a `maintenance` issue when something needs updating or fixing; Dependabot opens the monthly update PRs.
 
 ### Development
 

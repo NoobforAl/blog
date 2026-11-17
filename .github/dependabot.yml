@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Rust crates. Security updates are raised immediately by GitHub; this schedule
+  # covers routine version bumps, batched into a single monthly PR.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # Versions of the actions used in .github/workflows/.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

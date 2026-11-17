@@ -39,7 +39,7 @@ pub fn BlogList() -> impl IntoView {
     view! {
         <script type="application/ld+json">{ json_ld.to_string() }</script>
         <div class="container-responsive py-8 sm:py-12">
-            <div class="max-w-7xl mx-auto px-4">
+            <div class="max-w-7xl mx-auto">
                 <div class="mb-8 sm:mb-12">
                     <h1 class="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-white">
                         { "Writing" }
@@ -73,7 +73,7 @@ fn post_card(post: &'static posts::Post) -> impl IntoView {
         <article class="glow-card bg-[#141414] border border-[#262626] rounded-xl p-6 group flex flex-col">
             <div class="mb-3 space-y-1">
                 <div class="font-mono text-xs text-[#6b7280]">
-                    { date::short(post.date) }
+                    { format!("{} · {} min read", date::short(post.date), post.reading_minutes()) }
                 </div>
                 {post.updated.map(|updated| view! {
                     <div class="font-mono text-xs text-[#9ca3af]">

@@ -43,8 +43,10 @@ client-side routes like `/blog/:slug` work on refresh).
 
 The image is multi-stage:
 
-- **builder** — `rust:1`, installs the `wasm32-unknown-unknown` target and the
-  pinned Trunk binary, then runs `cargo check && trunk build --release`. Cargo
+- **builder** — `rust:<RUST_VERSION>-slim-bookworm` (pinned via `ARG`, runs on the
+  build host's native platform so multi-arch builds need no emulation), adds the
+  `wasm32-unknown-unknown` target and a checksum-verified Trunk binary
+  (`TRUNK_VERSION`), then runs `trunk build --release`. Cargo
   registry, build artifacts, and Trunk's tool downloads are cached via BuildKit
   cache mounts, so rebuilds are fast.
 - **runtime** — [`static-web-server`] on a scratch base. Final image is ~13 MB

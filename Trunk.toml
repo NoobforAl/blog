@@ -6,7 +6,7 @@ dist = "dist"
 port = 3000
 
 [tools]
-tailwindcss = "4.1.11"
+tailwindcss = "4.3.5"
 
 # Run build.rs before the asset pipeline. build.rs generates static/sitemap.xml,
 # static/robots.txt and static/feed.xml; Trunk's build and copy-file stages run

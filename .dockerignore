@@ -8,5 +8,11 @@ static/feed.xml
 .github
 .trunk
 .playwright-mcp
+.claude
+.vscode
+.idea
+docs
+Dockerfile
+.dockerignore
 *.md
 !content/**/*.md

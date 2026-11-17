@@ -2,6 +2,21 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
+use yaml_rust2::{Yaml, YamlLoader};
+
+const GENERATED_FILES: [&str; 3] = ["static/sitemap.xml", "static/robots.txt", "static/feed.xml"];
+
+/// Write `contents` to `path` only when it differs from what is on disk.
+/// Because these files are also `rerun-if-changed` inputs, rewriting identical
+/// content would bump their mtime and make Cargo (and `trunk serve`'s file
+/// watcher) rebuild in a loop.
+fn write_if_changed(path: &str, contents: &str) {
+    if fs::read_to_string(path).is_ok_and(|existing| existing == contents) {
+        return;
+    }
+    fs::write(path, contents).unwrap_or_else(|e| panic!("failed to write {path}: {e}"));
+}
+
 struct PostMeta {
     slug: String,
     title: String,
@@ -17,16 +32,13 @@ struct PostMeta {
     author: String,
 }
 
-fn yaml_str(v: &serde_yaml::Value, key: &str) -> String {
-    v.get(key)
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string()
+fn yaml_str(v: &Yaml, key: &str) -> String {
+    v[key].as_str().unwrap_or("").to_string()
 }
 
-fn yaml_vec(v: &serde_yaml::Value, key: &str) -> Vec<String> {
-    v.get(key)
-        .and_then(|x| x.as_sequence())
+fn yaml_vec(v: &Yaml, key: &str) -> Vec<String> {
+    v[key]
+        .as_vec()
         .map(|seq| {
             seq.iter()
                 .filter_map(|i| i.as_str().map(String::from))
@@ -48,9 +60,11 @@ fn parse_post(path: &Path) -> Option<PostMeta> {
         content = stripped;
     }
 
-    let fm: serde_yaml::Value = serde_yaml::from_str(front).unwrap_or_else(|e| {
-        panic!("invalid frontmatter in {}: {}", path.display(), e);
-    });
+    let fm = YamlLoader::load_from_str(front)
+        .unwrap_or_else(|e| panic!("invalid frontmatter in {}: {}", path.display(), e))
+        .into_iter()
+        .next()
+        .unwrap_or(Yaml::Null);
 
     let title = {
         let t = yaml_str(&fm, "title");
@@ -65,19 +79,11 @@ fn parse_post(path: &Path) -> Option<PostMeta> {
 
     let meta_description = {
         let d = yaml_str(&fm, "metaDescription");
-        if d.is_empty() {
-            excerpt.clone()
-        } else {
-            d
-        }
+        if d.is_empty() { excerpt.clone() } else { d }
     };
     let meta_keywords = {
         let k = yaml_vec(&fm, "metaKeywords");
-        if k.is_empty() {
-            tags.clone()
-        } else {
-            k
-        }
+        if k.is_empty() { tags.clone() } else { k }
     };
 
     Some(PostMeta {
@@ -129,6 +135,7 @@ fn generate_posts_rs(posts: &[PostMeta], out_dir: &str) {
 }
 
 fn generate_sitemap(posts: &[PostMeta], site_url: &str) {
+    let site_url = xml_escape(site_url);
     let latest = posts
         .iter()
         .map(|p| {
@@ -141,7 +148,9 @@ fn generate_sitemap(posts: &[PostMeta], site_url: &str) {
         .max()
         .unwrap_or("");
 
-    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
     for (route, priority) in [("", "1.0"), ("/blog", "0.8")] {
         xml.push_str("  <url>\n");
         xml.push_str(&format!("    <loc>{}{}</loc>\n", site_url, route));
@@ -168,7 +177,7 @@ fn generate_sitemap(posts: &[PostMeta], site_url: &str) {
         xml.push_str("  </url>\n");
     }
     xml.push_str("</urlset>\n");
-    fs::write("static/sitemap.xml", xml).unwrap();
+    write_if_changed("static/sitemap.xml", &xml);
 }
 
 fn xml_escape(s: &str) -> String {
@@ -199,6 +208,8 @@ fn rfc822_date(date: &str) -> Option<String> {
 }
 
 fn generate_rss(posts: &[PostMeta], site_url: &str) {
+    let site_url = xml_escape(site_url);
+    let site_url = site_url.as_str();
     let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     xml.push_str("<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n");
     xml.push_str("  <channel>\n");
@@ -223,7 +234,7 @@ fn generate_rss(posts: &[PostMeta], site_url: &str) {
         ));
     }
     for p in posts {
-        let url = format!("{}/blog/{}", site_url, p.slug);
+        let url = format!("{}/blog/{}", site_url, xml_escape(&p.slug));
         xml.push_str("    <item>\n");
         xml.push_str(&format!("      <title>{}</title>\n", xml_escape(&p.title)));
         xml.push_str(&format!("      <link>{}</link>\n", url));
@@ -248,7 +259,7 @@ fn generate_rss(posts: &[PostMeta], site_url: &str) {
         xml.push_str("    </item>\n");
     }
     xml.push_str("  </channel>\n</rss>\n");
-    fs::write("static/feed.xml", xml).unwrap();
+    write_if_changed("static/feed.xml", &xml);
 }
 
 fn generate_robots(site_url: &str) {
@@ -256,15 +267,25 @@ fn generate_robots(site_url: &str) {
         "User-agent: *\nAllow: /\n\nSitemap: {}/sitemap.xml\n",
         site_url
     );
-    fs::write("static/robots.txt", robots).unwrap();
+    write_if_changed("static/robots.txt", &robots);
 }
 
 fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=content/blog");
     println!("cargo:rerun-if-env-changed=SITE_URL");
+    // The generated files are gitignored. Re-run whenever one is missing (fresh
+    // checkout, Docker layer/cache-mount reuse) so Trunk can always copy them.
+    for generated in GENERATED_FILES {
+        println!("cargo:rerun-if-changed={generated}");
+    }
 
     let out_dir = env::var("OUT_DIR").unwrap();
-    let site_url = env::var("SITE_URL").unwrap_or_else(|_| "http://localhost:3000".to_string());
+    let site_url = env::var("SITE_URL")
+        .ok()
+        .map(|u| u.trim().trim_end_matches('/').to_string())
+        .filter(|u| !u.is_empty())
+        .unwrap_or_else(|| "http://localhost:3000".to_string());
 
     let mut posts: Vec<PostMeta> = fs::read_dir("content/blog")
         .map(|entries| {

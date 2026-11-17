@@ -18,7 +18,7 @@ pub fn NotFound() -> impl IntoView {
 
     view! {
         <div class="container-responsive py-16 sm:py-24">
-            <div class="max-w-2xl mx-auto px-4 text-center">
+            <div class="max-w-2xl mx-auto text-center">
                 <h1 class="text-6xl sm:text-7xl font-bold text-[#1ea6d5] mb-6">{ "404" }</h1>
                 <h2 class="text-2xl sm:text-3xl font-semibold text-white mb-4">
                     { "Page Not Found" }

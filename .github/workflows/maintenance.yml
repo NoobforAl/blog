@@ -1,0 +1,126 @@
+name: Monthly maintenance
+
+# Runs on the 1st of every month (and on demand). It answers two questions:
+#   1. Do we need to update anything, and is anything unsafe?  (check-updates.sh)
+#   2. If we updated all dependencies today, would the code still build and lint?
+# Problems open (or refresh) a single "Monthly maintenance" issue and fail the run.
+#
+# Privilege split: third-party actions (rust-toolchain, install-action) run only in
+# jobs with read-only permissions. The one job that can write issues runs no
+# third-party code — just the first-party download-artifact action and `gh`.
+# Third-party actions are pinned to full commit SHAs; Dependabot keeps them fresh.
+
+on:
+  schedule:
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  report:
+    name: Advisories & outdated versions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      problems: ${{ steps.check.outcome }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust (latest stable)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: cargo-audit
+
+      - name: Check advisories and versions
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/check-updates.sh maintenance-report.md
+        continue-on-error: true
+
+      - name: Publish report to the job summary
+        if: always()
+        run: cat maintenance-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maintenance-report
+          path: maintenance-report.md
+          retention-days: 30
+
+  issue:
+    name: Open maintenance issue
+    needs: report
+    if: needs.report.outputs.problems == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download report
+        uses: actions/download-artifact@v8
+        with:
+          name: maintenance-report
+
+      - name: Open or update the maintenance issue
+        run: |
+          title="Monthly maintenance: updates or security fixes needed"
+          gh label create maintenance --color FBCA04 \
+            --description "Dependency / toolchain upkeep" 2>/dev/null || true
+          existing=$(gh issue list --state open --label maintenance \
+            --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file maintenance-report.md
+          else
+            gh issue create --title "$title" --label maintenance \
+              --body-file maintenance-report.md
+          fi
+
+      - name: Fail the run so the problem is visible
+        run: exit 1
+
+  latest-deps:
+    name: Builds with latest dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust (latest stable)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: clippy
+          targets: wasm32-unknown-unknown
+
+      # Deliberately no cache and no committed lockfile: this is what a fresh
+      # `cargo update` would produce today.
+      - name: Update all dependencies
+        run: cargo update
+
+      - name: Clippy (-D warnings)
+        run: cargo clippy --target wasm32-unknown-unknown --all-targets -- -D warnings
+
+      - name: Check
+        run: cargo check --target wasm32-unknown-unknown

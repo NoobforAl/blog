@@ -12,7 +12,7 @@ pub fn Header() -> impl IntoView {
     let close_menu = move |_| set_menu_open.set(false);
 
     view! {
-        <header class="bg-[rgba(15,15,15,0.92)] border-b border-[#262626] sticky top-0 z-50 backdrop-blur-sm">
+        <header class="bg-[rgba(15,15,15,0.92)] border-b border-[#262626] sticky top-0 z-50 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
             <div class="container-responsive">
                 <div class="flex justify-between items-center h-16 min-h-16 relative">
                     // Brand
@@ -34,7 +34,7 @@ pub fn Header() -> impl IntoView {
                         <button
                             type="button"
                             on:click=toggle_menu
-                            class="text-[#9ca3af] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#1ea6d5] focus:ring-offset-2 focus:ring-offset-[#0f0f0f] p-2 rounded-md transition-colors duration-200"
+                            class="text-[#9ca3af] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#1ea6d5] focus:ring-offset-2 focus:ring-offset-[#0f0f0f] p-2.5 -mr-2.5 rounded-md transition-colors duration-200"
                             aria-expanded=move || is_menu_open.get().to_string()
                             aria-label="Toggle navigation menu"
                         >
@@ -58,10 +58,16 @@ pub fn Header() -> impl IntoView {
             </div>
 
             // Mobile menu
-            <div class=move || format!(
-                "md:hidden transition-all duration-300 overflow-hidden {}",
-                if is_menu_open.get() { "max-h-64 opacity-100" } else { "max-h-0 opacity-0" }
-            )>
+            // `inert` + `aria-hidden` keep the collapsed links out of the tab order
+            // and the accessibility tree.
+            <div
+                class=move || format!(
+                    "md:hidden transition-all duration-300 overflow-hidden {}",
+                    if is_menu_open.get() { "max-h-64 opacity-100" } else { "max-h-0 opacity-0" }
+                )
+                inert=move || !is_menu_open.get()
+                aria-hidden=move || (!is_menu_open.get()).to_string()
+            >
                 <div
                     class="px-4 pt-2 pb-4 space-y-1 bg-[#0f0f0f] border-t border-[#262626]"
                     on:click=close_menu

@@ -14,6 +14,13 @@ pub struct Post {
     pub author: &'static str,
 }
 
+impl Post {
+    /// Estimated reading time in whole minutes (~200 words per minute, minimum 1).
+    pub fn reading_minutes(&self) -> usize {
+        self.content.split_whitespace().count().div_ceil(200).max(1)
+    }
+}
+
 include!(concat!(env!("OUT_DIR"), "/posts_gen.rs"));
 
 pub fn all() -> &'static [Post] {

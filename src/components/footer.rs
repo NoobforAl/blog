@@ -4,7 +4,7 @@ use leptos::prelude::*;
 pub fn Footer() -> impl IntoView {
     view! {
         <footer class="bg-[#0f0f0f] border-t border-[#262626] mt-auto">
-            <div class="container-responsive py-6">
+            <div class="container-responsive py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
                 <div class="text-center space-y-2">
                     <p class="text-[#6b7280] text-xs sm:text-sm">
                         <span class="font-mono">{ "built with Rust + Leptos" }</span>

@@ -1,0 +1,16 @@
+# static-web-server config, loaded via SERVER_CONFIG_FILE (see Dockerfile).
+# Only options that cannot be expressed as SERVER_* env vars live here; everything
+# else (port, root, compression, CORS, ...) stays in the Dockerfile ENV block so it
+# can be overridden with `docker run -e`.
+
+[advanced]
+
+# Baseline hardening headers for every response. Deliberately no CSP: the app
+# boots from an inline module script and loads highlight.js / fonts from CDNs.
+[[advanced.headers]]
+source = "**"
+[advanced.headers.headers]
+X-Content-Type-Options = "nosniff"
+Referrer-Policy = "strict-origin-when-cross-origin"
+X-Frame-Options = "SAMEORIGIN"
+Permissions-Policy = "camera=(), microphone=(), geolocation=(), interest-cohort=()"

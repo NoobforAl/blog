@@ -11,7 +11,7 @@ pub fn BlogPost() -> impl IntoView {
     let params = use_params_map();
     let slug = move || params.read().get("slug").unwrap_or_default();
 
-    // Update SEO meta + re-run syntax highlighting whenever the slug changes.
+    // Update SEO meta whenever the slug changes.
     Effect::new(move |_| {
         let slug = slug();
         if let Some(post) = posts::by_slug(&slug) {
@@ -47,7 +47,6 @@ pub fn BlogPost() -> impl IntoView {
             });
         }
         meta::scroll_to_top();
-        meta::highlight_code_blocks();
     });
 
     view! {
@@ -74,12 +73,13 @@ fn render_post(post: &'static posts::Post) -> impl IntoView {
     } else {
         post.author
     };
+    // No default image ships with the site, so only advertise one when the post sets it.
     let og_image = if post.og_image.is_empty() {
-        format!("{}/og-image.png", base_url)
+        None
     } else if post.og_image.starts_with("http") {
-        post.og_image.to_string()
+        Some(post.og_image.to_string())
     } else {
-        format!("{}{}", base_url, post.og_image)
+        Some(format!("{}{}", base_url, post.og_image))
     };
     let keywords = if !post.meta_keywords.is_empty() {
         post.meta_keywords
@@ -87,12 +87,11 @@ fn render_post(post: &'static posts::Post) -> impl IntoView {
         post.tags
     };
 
-    let json_ld = json!({
+    let mut json_ld = json!({
         "@context": "https://schema.org",
         "@type": "BlogPosting",
         "headline": post.title,
         "description": description,
-        "image": og_image,
         "datePublished": post.date,
         "dateModified": post.updated.unwrap_or(post.date),
         "author": {
@@ -109,13 +108,25 @@ fn render_post(post: &'static posts::Post) -> impl IntoView {
         },
         "keywords": keywords.join(", "),
     });
+    if let Some(image) = og_image {
+        json_ld["image"] = json!(image);
+    }
 
     let related_posts = posts::related(post.slug, 3);
+
+    // Highlight code blocks once the rendered markdown element is mounted. Tying
+    // this to the element (not to the route signal) avoids racing the render.
+    let body_ref = NodeRef::<leptos::html::Div>::new();
+    Effect::new(move |_| {
+        if body_ref.get().is_some() {
+            meta::highlight_code_blocks();
+        }
+    });
 
     view! {
         <script type="application/ld+json">{ json_ld.to_string() }</script>
         <div class="container-responsive py-8 sm:py-12">
-            <div class="max-w-3xl mx-auto px-4">
+            <div class="max-w-3xl mx-auto">
                 // Back to blog
                 <div class="mb-6 sm:mb-8">
                     <A
@@ -138,7 +149,7 @@ fn render_post(post: &'static posts::Post) -> impl IntoView {
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                             <div class="space-y-1">
                                 <time class="text-sm text-[#9ca3af] block">
-                                    { format!("Published: {}", date::long(post.date)) }
+                                    { format!("Published: {} · {} min read", date::long(post.date), post.reading_minutes()) }
                                 </time>
                                 {post.updated.map(|updated| view! {
                                     <time class="text-sm text-[#6b7280] block">
@@ -160,7 +171,7 @@ fn render_post(post: &'static posts::Post) -> impl IntoView {
                     </header>
 
                     // Article content
-                    <div class="markdown-body max-w-none" inner_html=markdown::to_html(post.content)></div>
+                    <div node_ref=body_ref class="markdown-body max-w-none" inner_html=markdown::to_html(post.content)></div>
                 </article>
 
                 {(!related_posts.is_empty()).then(|| view! {

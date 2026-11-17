@@ -83,7 +83,7 @@ fn post_card(post: &'static posts::Post) -> impl IntoView {
         <article class="glow-card bg-[#141414] border border-[#262626] rounded-xl p-5 sm:p-6 group flex flex-col h-full">
             <div class="mb-3 space-y-1">
                 <time class="font-mono text-xs text-[#6b7280] block">
-                    { date::short(post.date) }
+                    { format!("{} · {} min read", date::short(post.date), post.reading_minutes()) }
                 </time>
                 {post.updated.map(|updated| view! {
                     <time class="font-mono text-xs text-[#9ca3af] block">

@@ -1,0 +1,13 @@
+# cargo-audit configuration (https://github.com/rustsec/rustsec/tree/main/cargo-audit).
+# Each ignore needs a written reason and should be re-checked monthly (see
+# .github/workflows/maintenance.yml) — delete the entry as soon as it is fixable.
+
+[advisories]
+ignore = [
+    # `paste` is unmaintained. It is a compile-time proc-macro used only by Leptos
+    # 0.8 (either_of / tachys / reactive_graph / leptos_router ...): it generates
+    # code during the build and ships no runtime code in the .wasm. Not
+    # exploitable here and not removable without dropping Leptos. Revisit when
+    # Leptos 0.9 is stable.
+    "RUSTSEC-2024-0436",
+]

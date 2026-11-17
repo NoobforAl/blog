@@ -6,9 +6,12 @@ use super::header::Header;
 #[component]
 pub fn Layout(children: Children) -> impl IntoView {
     view! {
-        <div class="min-h-screen flex flex-col overflow-x-hidden">
+        // overflow-x-clip (not -hidden): hidden would turn this wrapper into a scroll
+        // container and break the sticky header.
+        <div class="min-h-dvh flex flex-col overflow-x-clip">
+            <a href="#main" class="skip-link">{ "Skip to content" }</a>
             <Header />
-            <main class="flex-1 w-full">
+            <main id="main" class="flex-1 w-full">
                 <div class="w-full">
                     {children()}
                 </div>
