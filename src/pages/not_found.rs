@@ -17,22 +17,12 @@ pub fn NotFound() -> impl IntoView {
     });
 
     view! {
-        <div class="container-responsive py-16 sm:py-24">
-            <div class="max-w-2xl mx-auto text-center">
-                <h1 class="text-6xl sm:text-7xl font-bold text-[#1ea6d5] mb-6">{ "404" }</h1>
-                <h2 class="text-2xl sm:text-3xl font-semibold text-white mb-4">
-                    { "Page Not Found" }
-                </h2>
-                <p class="text-[#9ca3af] mb-8">
-                    { "The page you're looking for doesn't exist or has been moved." }
-                </p>
-                <A
-                    href="/"
-                    attr:class="inline-block px-6 py-3 bg-[#1a1a1a] text-white border border-[#262626] rounded-lg font-medium hover:bg-[#262626] hover:border-[#1ea6d5] transition-all duration-200"
-                >
-                    { "Back to Home" }
-                </A>
-            </div>
+        <div class="container-responsive py-20 sm:py-28">
+            <h1 class="page-title">"Page not found"</h1>
+            <p class="mt-4 max-w-md text-muted">
+                "Error 404: nothing lives at this address. It may have moved, or the link has a typo."
+            </p>
+            <A href="/blog" attr:class="btn mt-8">"Browse all posts"</A>
         </div>
     }
 }

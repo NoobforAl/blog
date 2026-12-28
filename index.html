@@ -41,8 +41,8 @@
     <link data-trunk rel="copy-file" href="static/.htaccess" />
     <link data-trunk rel="copy-dir" href="static/images" />
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.12.0/highlight.min.js"
-        integrity="sha384-wjfDDhOPPdjtva8vWBhWeVprSpmxisEu5aYT3q1JyACqXpdKpo3PWZTMVq24MBix"
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.13.0/highlight.min.js"
+        integrity="sha384-UMsiOjbmGv1ol2vjUtOTDPN71jmOgxg9XMx1COgalJlvYvOoWBCdSHphcif+1FuY"
         crossorigin="anonymous"></script>
     <script>
         window.highlightCodeBlocks = function () {
@@ -50,6 +50,29 @@
                 document.querySelectorAll('pre code:not([data-highlighted="yes"])')
                     .forEach(function (el) { window.hljs.highlightElement(el); });
             }
+            document.querySelectorAll('.markdown-body pre:not([data-copy])').forEach(function (pre) {
+                var code = pre.querySelector('code');
+                if (!code || !navigator.clipboard) return;
+                pre.setAttribute('data-copy', '');
+                // Wrap so the button stays put while the code scrolls sideways.
+                var wrap = document.createElement('div');
+                wrap.className = 'code-block';
+                pre.replaceWith(wrap);
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'copy';
+                button.textContent = 'Copy';
+                button.addEventListener('click', function () {
+                    navigator.clipboard.writeText(code.textContent).then(function () {
+                        button.textContent = 'Copied';
+                    }, function () {
+                        button.textContent = 'Copy failed';
+                    }).then(function () {
+                        setTimeout(function () { button.textContent = 'Copy'; }, 1600);
+                    });
+                });
+                wrap.append(pre, button);
+            });
         };
     </script>
 </head>

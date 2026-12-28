@@ -125,6 +125,21 @@ pub fn scroll_to_top() {
     }
 }
 
+/// Scroll to the element named by the URL fragment. The browser can't do this on
+/// first load because the content isn't in the DOM yet.
+pub fn scroll_to_hash() {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let hash = window.location().hash().unwrap_or_default();
+    let Some(id) = hash.strip_prefix('#') else {
+        return;
+    };
+    if let Some(el) = window.document().and_then(|d| d.get_element_by_id(id)) {
+        el.scroll_into_view();
+    }
+}
+
 /// Origin of the current page, used for canonical URLs and JSON-LD.
 pub fn site_url() -> String {
     web_sys::window()

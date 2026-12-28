@@ -1,8 +1,8 @@
 use leptos::prelude::*;
-use leptos_router::components::A;
 use serde_json::json;
 
-use crate::{date, meta, posts};
+use crate::components::post_list::PostList;
+use crate::{meta, posts};
 
 #[component]
 pub fn BlogList() -> impl IntoView {
@@ -36,90 +36,54 @@ pub fn BlogList() -> impl IntoView {
         })).collect::<Vec<_>>(),
     });
 
+    let query = RwSignal::new(String::new());
+    let matches = move || {
+        let needle = query.get().trim().to_lowercase();
+        posts
+            .iter()
+            .filter(|p| {
+                needle.is_empty()
+                    || p.title.to_lowercase().contains(&needle)
+                    || p.excerpt.to_lowercase().contains(&needle)
+                    || p.tags.iter().any(|t| t.to_lowercase().contains(&needle))
+            })
+            .collect::<Vec<_>>()
+    };
+
     view! {
         <script type="application/ld+json">{ json_ld.to_string() }</script>
-        <div class="container-responsive py-8 sm:py-12">
-            <div class="max-w-7xl mx-auto">
-                <div class="mb-8 sm:mb-12">
-                    <h1 class="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-white">
-                        { "Writing" }
-                    </h1>
-                    <p class="text-[#9ca3af] mt-3 text-base sm:text-lg">
-                        { "Articles and notes on software and the web." }
-                    </p>
+        <div class="container-responsive py-12 sm:py-16">
+            <div class="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <h1 class="page-title">"Writing"</h1>
+                    <p class="mt-3 text-muted">"Articles and notes on software and the web."</p>
                 </div>
-                {if posts.is_empty() {
+                <input
+                    type="search"
+                    class="search"
+                    placeholder="Search titles and tags"
+                    aria-label="Search posts"
+                    prop:value=query
+                    on:input=move |ev| query.set(event_target_value(&ev))
+                />
+            </div>
+            {move || {
+                let found = matches();
+                if posts.is_empty() {
+                    view! { <p class="text-muted">"No posts yet. Check back soon."</p> }.into_any()
+                } else if found.is_empty() {
                     view! {
-                        <div class="text-center py-16 sm:py-20 bg-[#141414] rounded-xl border border-[#262626]">
-                            <p class="text-[#9ca3af] text-lg mb-2">{ "No posts yet." }</p>
-                            <p class="text-[#6b7280] text-sm">{ "Check back soon for new content." }</p>
-                        </div>
+                        <p class="text-muted">
+                            {format!("Nothing matches \u{201c}{}\u{201d}. ", query.get())}
+                            <button type="button" class="link" on:click=move |_| query.set(String::new())>
+                                "Clear search"
+                            </button>
+                        </p>
                     }.into_any()
                 } else {
-                    view! {
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {posts.iter().map(post_card).collect::<Vec<_>>()}
-                        </div>
-                    }.into_any()
-                }}
-            </div>
+                    view! { <PostList posts=found /> }.into_any()
+                }
+            }}
         </div>
-    }
-}
-
-fn post_card(post: &'static posts::Post) -> impl IntoView {
-    let href = format!("/blog/{}", post.slug);
-    view! {
-        <article class="glow-card bg-[#141414] border border-[#262626] rounded-xl p-6 group flex flex-col">
-            <div class="mb-3 space-y-1">
-                <div class="font-mono text-xs text-[#6b7280]">
-                    { format!("{} · {} min read", date::short(post.date), post.reading_minutes()) }
-                </div>
-                {post.updated.map(|updated| view! {
-                    <div class="font-mono text-xs text-[#9ca3af]">
-                        { format!("updated {}", date::short(updated)) }
-                    </div>
-                })}
-            </div>
-
-            <h2 class="text-xl font-semibold mb-3 text-white group-hover:text-[#1ea6d5] transition-colors duration-200">
-                <A href=href.clone() attr:class="hover:underline">
-                    { post.title }
-                </A>
-            </h2>
-
-            {(!post.excerpt.is_empty()).then(|| view! {
-                <p class="text-[#9ca3af] text-sm mb-4 leading-relaxed flex-grow">
-                    { post.excerpt }
-                </p>
-            })}
-
-            {(!post.tags.is_empty()).then(|| view! {
-                <div class="flex flex-wrap gap-2 mb-4">
-                    {post.tags.iter().take(3).map(|tag| view! {
-                        <span class="px-2.5 py-1 bg-[#0f0f0f] text-[#9ca3af] text-xs rounded-md border border-[#262626] hover:border-[#374151] transition-colors">
-                            { *tag }
-                        </span>
-                    }).collect::<Vec<_>>()}
-                    {(post.tags.len() > 3).then(|| view! {
-                        <span class="px-2.5 py-1 bg-[#0f0f0f] text-[#6b7280] text-xs rounded-md border border-[#262626]">
-                            { format!("+{}", post.tags.len() - 3) }
-                        </span>
-                    })}
-                </div>
-            })}
-
-            <div class="flex items-center justify-start pt-4 border-t border-[#262626] mt-auto">
-                <A
-                    href=href
-                    attr:class="text-[#1ea6d5] hover:text-[#1ea9d8] text-sm font-medium transition-colors duration-200 inline-flex items-center gap-1"
-                >
-                    { "Read more" }
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                    </svg>
-                </A>
-            </div>
-        </article>
     }
 }
