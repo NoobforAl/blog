@@ -4,9 +4,9 @@
 # static-web-server on a scratch base (no shell, no package manager, runs as a
 # non-root user). Override versions with `--build-arg`.
 
-ARG RUST_VERSION=1.99.1
-ARG TRUNK_VERSION=0.22.1
-ARG SWS_VERSION=2.44.3
+ARG RUST_VERSION=1.100.1
+ARG TRUNK_VERSION=0.22.3
+ARG SWS_VERSION=2.44.4
 
 # ---- builder ---------------------------------------------------------------
 # The output (HTML/JS/WASM/CSS) is architecture independent, so always build on

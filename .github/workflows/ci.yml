@@ -16,7 +16,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  TRUNK_VERSION: v0.22.1
+  TRUNK_VERSION: v0.22.3
 
 # Pipeline:
 #   every push / PR      lint  ->  build (site check; skipped on tags)
